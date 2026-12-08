@@ -153,12 +153,17 @@ h1{margin:0;font-size:26px;letter-spacing:-.02em}header p{margin:4px 0 0;opacity
 main{padding:0 12px 40px;margin-top:-36px}
 .filtres{position:relative;z-index:1;
 background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:10px 14px;box-shadow:var(--ombre);font-size:14px}
-.filtres summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:baseline;gap:8px}
+.filtres summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
 .filtres summary b{white-space:nowrap}
+/* Bouton bien visible pour replier / afficher les filtres */
+.bascule{flex:none;margin-left:auto;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:600;
+background:#2563eb;color:#fff;box-shadow:var(--ombre)}
+.bascule::after{content:"Afficher les filtres ▾"}details[open] .bascule::after{content:"Replier ▴"}
+summary:hover .bascule{filter:brightness(1.1)}
 .astuce{flex-basis:100%;margin:0;font-size:12px;color:var(--doux)}
 .filtres summary::-webkit-details-marker{display:none}
-.filtres summary::before{content:"▸";transition:transform .15s}.filtres details[open] summary::before{transform:rotate(90deg)}
-.filtres summary span{font-weight:400;font-size:12px;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details[open] #resume{visibility:hidden}
+.filtres summary #resume{flex:1;min-width:0;font-weight:400;font-size:12px;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .options{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px}
 .filtres label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .filtres input{accent-color:var(--accent);width:16px;height:16px}
@@ -487,8 +492,8 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
 <header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
-<main><div class="filtres"><details id="opts">
-<summary><b>⚙️ Filtres</b> <span id="resume"></span></summary>
+<main><div class="filtres"><details id="opts" open>
+<summary><b>⚙️ Filtres</b> <span id="resume"></span><span class="bascule"></span></summary>
 <div class="options">
 <label>Tournois <select id="z"><option value="idf">en Île-de-France</option><option value="tout">dans toute la France</option></select></label>
 <label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
