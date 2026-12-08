@@ -1,0 +1,13 @@
+{
+  "saison": "2026/2027",
+  "joueurs": [
+    {"prenom": "Théodore", "genre": "G", "entite": "LIIDF", "poule": "PMA", "equipe": "VINCENNES VOLLEY CLUB 2"},
+    {"prenom": "Nina", "genre": "F", "entite": "PTIDF92", "poule": "1FA", "equipe": "RUEIL ATHLETIC CLUB 2"},
+    {"prenom": "Enzo", "genre": "G", "entite": "LIIDF", "poule": "1MB", "equipe": "COURBEVOIE SPORTS 1"}
+  ],
+  "indisponibilites": {
+    "Théodore": [],
+    "Nina": [],
+    "Enzo": []
+  }
+}
