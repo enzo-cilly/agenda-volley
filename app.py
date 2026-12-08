@@ -1,9 +1,11 @@
 """Lit les calendriers FFvolley et Accrootournois, puis écrit site/index.html."""
-import csv, datetime as dt, html, io, json, pathlib, re, sys, urllib.parse, urllib.request
+import csv, datetime as dt, html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 
 FFVB = "https://www.ffvbbeach.org/ffvbapp/resu/vbspo_calendrier_export.php"
 TOURNOIS = "https://accrootournois.fr/api/v1/tournaments/search"
+VACANCES = "https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records"
+ENTRAINEMENT = "entraînement"
 JOURS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
 MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 
@@ -51,6 +53,46 @@ def telecharger_tournois(aujourdhui):
         if len(lot) < 100:
             break
     return tous
+
+def telecharger_vacances(zone, aujourdhui):
+    """Jours de vacances scolaires de la zone (ex. "Zone C"), d'après le calendrier officiel."""
+    params = urllib.parse.urlencode({
+        "where": f'zones="{zone}" and end_date>="{aujourdhui.isoformat()}"', "limit": 100})
+    req = urllib.request.Request(f"{VACANCES}?{params}", headers={"User-Agent": "agenda-volley-entre-amis"})
+    for essai in range(3):    # le site coupe parfois la connexion : on réessaie
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                lignes = json.loads(r.read())["results"]
+            break
+        except OSError:
+            if essai == 2:
+                raise
+            time.sleep(5)
+    paris = ZoneInfo("Europe/Paris")
+    jours = set()
+    for l in lignes:
+        # Dates en UTC : minuit heure de Paris. La fin est le jour de la reprise.
+        debut = dt.datetime.fromisoformat(l["start_date"]).astimezone(paris).date()
+        fin = dt.datetime.fromisoformat(l["end_date"]).astimezone(paris).date()
+        if fin <= debut:
+            if not l["description"].startswith("Début"):
+                continue    # pont d'un jour : pas des vacances
+            fin = debut + dt.timedelta(62)    # début des vacances d'été, sans date de fin
+        while debut < fin:
+            jours.add(debut)
+            debut += dt.timedelta(1)
+    return jours
+
+def entrainements(regles, vacances, aujourdhui):
+    """{prénom: jours d'entraînement} sur un an, en dehors des vacances scolaires."""
+    res = {}
+    for r in regles:
+        num = JOURS.index(r["jour"])
+        jours = {aujourdhui + dt.timedelta(i) for i in range(366)
+                 if (aujourdhui + dt.timedelta(i)).weekday() == num}
+        for p in r["prenoms"]:
+            res.setdefault(p, set()).update(jours - vacances)
+    return res
 
 def periodes(liste):
     """["2027-02-13", "2027-02-20/2027-02-28"] -> ensemble de dates."""
@@ -230,7 +272,8 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
     parjour = {}
     for t in tournois:
         parjour.setdefault(dt.date.fromisoformat(t["startDate"]), []).append(t)
-    jours = {d for a in agendas.values() for d in a} | set(parjour)
+    # Un simple entraînement ne suffit pas à faire apparaître un jour dans la liste.
+    jours = {d for a in agendas.values() for d, quoi in a.items() if quoi != ENTRAINEMENT} | set(parjour)
     jours |= {aujourdhui + dt.timedelta(i) for i in range(120)
               if (aujourdhui + dt.timedelta(i)).weekday() >= 5}
     blocs = []
@@ -289,11 +332,16 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 def main():
     cfg = json.loads(pathlib.Path("config.json").read_text(encoding="utf-8"))
     maintenant = dt.datetime.now(ZoneInfo("Europe/Paris"))
+    regles = cfg.get("entrainements", [])
+    vacances = telecharger_vacances(cfg["zone_vacances"], maintenant.date()) if regles else set()
+    seances = entrainements(regles, vacances, maintenant.date())
     agendas = {}
     for j in cfg["joueurs"]:
         a = telecharger_matchs(cfg["saison"], j)
         for d in periodes(cfg.get("indisponibilites", {}).get(j["prenom"], [])):
             a.setdefault(d, "indisponible")
+        for d in seances.get(j["prenom"], ()):
+            a.setdefault(d, ENTRAINEMENT)
         agendas[j["prenom"]] = a
     tournois = telecharger_tournois(maintenant.date())
     # En cas d'erreur ci-dessus, le script s'arrête et l'ancienne page reste en ligne.

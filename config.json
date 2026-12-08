@@ -8,6 +8,10 @@
     {"prenom": "Anh Thi", "genre": "F", "entite": "LIIDF", "poule": "PFB", "equipe": "VB TORCY MARNE LA VALLEE 1"},
     {"prenom": "Iwan", "genre": "G", "entite": "LIIDF", "poule": "PMA", "equipe": "ASV - ARTS ET SPORTS A VILLEBON 1"}
   ],
+  "zone_vacances": "Zone C",
+  "entrainements": [
+    {"prenoms": ["Nina", "Théodore"], "jour": "vendredi"}
+  ],
   "indisponibilites": {
     "Théodore": [],
     "Nina": [],
