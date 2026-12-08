@@ -193,7 +193,7 @@ li.est-complet button.complet{opacity:1}
 SCRIPT = r"""
 const D = JSON.parse(document.getElementById('donnees').textContent);
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const t = $('#t'), n = $('#n'), v = $('#vide'), etat = $('#etat'), q = $$('.qui input'), mc = $('#c');
+const t = $('#t'), n = $('#n'), v = $('#vide'), etat = $('#etat'), q = $$('.qui input'), mc = $('#c'), z = $('#z');
 let saisies = new Set();  // "prenom|AAAA-MM-JJ", lues dans la feuille Google
 let complets = new Set(); // identifiants des tournois signalés complets
 
@@ -244,9 +244,15 @@ function filtrer() {
     // Tournois encore affichés ce jour-là (les complets peuvent être masqués)
     let tournois = 0, meilleur = 0;
     s.querySelectorAll('li').forEach(li => {
-      li.hidden = mc.checked && li.classList.contains('est-complet');
+      li.hidden = (mc.checked && li.classList.contains('est-complet'))
+        || (z.value == 'idf' && li.dataset.idf != '1');
       if (!li.hidden) { tournois++; meilleur = Math.max(meilleur, +li.dataset.nl); }
     });
+    const em = s.querySelector('h2 em');
+    if (em) {
+      em.textContent = `${tournois} tournoi${tournois > 1 ? 's' : ''}`;
+      em.hidden = !tournois;
+    }
     s.hidden = (t.checked && !tournois) || (+n.value > 0 && meilleur < +n.value)
       || c.some(x => !l.includes(x));
     k += !s.hidden;
@@ -266,7 +272,7 @@ async function appeler(params) {
   return ancien;
 }
 
-t.onchange = n.onchange = mc.onchange = filtrer;
+t.onchange = n.onchange = mc.onchange = z.onchange = filtrer;
 q.forEach(x => x.onchange = filtrer);
 filtrer();
 
@@ -341,7 +347,8 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
                        f'data-libres="{" ".join(str(joueurs.index(j)) for j in libres)}" '
                        f'data-taille="{t.get("nbOfMember") or 0}" data-minf="{t.get("minFemaleInTeam") or 0}" '
                        f'data-ming="{t.get("minMaleInTeam") or 0}" data-nl="{len(libres)}" '
-                       f'data-id="{e(str(t.get("id") or ""))}" data-nom="{e(t["name"][:100])}"')
+                       f'data-id="{e(str(t.get("id") or ""))}" data-nom="{e(t["name"][:100])}" '
+                       f'data-idf="{int((t.get("mainLocale") or {}).get("region") == "ILE_DE_FRANCE")}"')
             cartes += (f'<li {donnees}><button class="complet" hidden>Signaler complet</button>'
                        f'<a href="{e(lien(t))}" rel="noopener noreferrer">{e(t["name"])}</a><em class="badge">Complet</em>'
                        f'<div class="meta">{meta}</div>'
@@ -360,6 +367,7 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
 <header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
 <main><div class="filtres">
+<label>Tournois <select id="z"><option value="idf">en Île-de-France</option><option value="tout">dans toute la France</option></select></label>
 <label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
 <label id="mc" hidden><input type="checkbox" id="c"> Masquer les tournois complets</label>
 <label>Joueurs libres minimum <select id="n"><option>0</option>{"".join(f"<option>{i}</option>" for i in range(1, len(joueurs) + 1))}</select></label>
