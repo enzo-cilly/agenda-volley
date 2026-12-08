@@ -14,6 +14,10 @@ puis publie une page web.
 ## Au quotidien
 - Ajouter un ami : une ligne dans `joueurs` (config.json). `equipe` = nom exact sur le site FFvolley.
 - Indisponibilités : `"Nina": ["2027-02-13", "2027-02-20/2027-02-28"]`
+- Entraînements réguliers : dans `entrainements` (config.json), par exemple
+  `{"prenoms": ["Nina", "Théodore"], "jour": "vendredi"}`. Ces jours-là, les joueurs sont marqués
+  « entraînement » (donc pas libres), sauf pendant les vacances scolaires de `zone_vacances`
+  (calendrier officiel de l'Éducation nationale).
 - Chaque nouvelle saison : mettre à jour `saison`, `poule`, `entite`, `equipe`.
 - En cas d'échec, l'ancienne page reste en ligne (voir l'onglet "Actions" ; vérifier la date affichée).
 
