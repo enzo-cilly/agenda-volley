@@ -3,11 +3,15 @@
   "joueurs": [
     {"prenom": "Théodore", "genre": "G", "entite": "LIIDF", "poule": "PMA", "equipe": "VINCENNES VOLLEY CLUB 2"},
     {"prenom": "Nina", "genre": "F", "entite": "PTIDF92", "poule": "1FA", "equipe": "RUEIL ATHLETIC CLUB 2"},
-    {"prenom": "Enzo", "genre": "G", "entite": "LIIDF", "poule": "1MB", "equipe": "COURBEVOIE SPORTS 1"}
+    {"prenom": "Enzo", "genre": "G", "entite": "LIIDF", "poule": "1MB", "equipe": "COURBEVOIE SPORTS 1"},
+    {"prenom": "Anh Thi", "genre": "F", "entite": "LIIDF", "poule": "PFB", "equipe": "VB TORCY MARNE LA VALLEE 1"},
+    {"prenom": "Iwan", "genre": "G", "entite": "LIIDF", "poule": "PMA", "equipe": "ASV - ARTS ET SPORTS A VILLEBON 1"}
   ],
   "indisponibilites": {
     "Théodore": [],
     "Nina": [],
-    "Enzo": []
+    "Enzo": [],
+    "Anh Thi": [],
+    "Iwan": []
   }
 }
