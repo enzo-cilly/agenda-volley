@@ -91,15 +91,8 @@ def nom_jour(d):
     return f"{JOURS[d.weekday()].capitalize()} {d.day} {MOIS[d.month - 1]} {d.year}"
 
 def mixite(t):
-    """Libellé de mixité, déduit des minimums filles / garçons imposés par équipe."""
-    n = t.get("nbOfMember") or 0
-    f, g = t.get("minFemaleInTeam") or 0, t.get("minMaleInTeam") or 0
-    if n and f >= n:
-        return "féminin"
-    if n and g >= n:
-        return "masculin"
-    mins = [f"{x} {nom}" for x, nom in ((f, "F"), (g, "G")) if x]
-    return f"mixte (min. {' / '.join(mins)})" if mins else "mixité libre"
+    """« mixte » si au moins une fille est exigée par équipe, sinon « libre »."""
+    return "mixte" if (t.get("minFemaleInTeam") or 0) >= 1 else "libre"
 
 STYLE = """
 :root{color-scheme:light dark;--fond:#eef2f8;--carte:#fff;--texte:#1b2333;--doux:#5d6779;--bord:#dfe5ef;
