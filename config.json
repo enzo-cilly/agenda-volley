@@ -1,5 +1,6 @@
 {
   "saison": "2026/2027",
+  "url_indisponibilites": "",
   "joueurs": [
     {"prenom": "Théodore", "genre": "G", "entite": "LIIDF", "poule": "PMA", "equipe": "VINCENNES VOLLEY CLUB 2"},
     {"prenom": "Nina", "genre": "F", "entite": "PTIDF92", "poule": "1FA", "equipe": "RUEIL ATHLETIC CLUB 2"},

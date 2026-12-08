@@ -114,6 +114,10 @@ background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:
 .qui{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%}
 .qui label{border:1px solid var(--bord);border-radius:99px;padding:2px 10px 2px 6px;font-size:13px}
 .qui label:has(input:checked){background:var(--ok-fond);color:var(--ok-texte);border-color:transparent;font-weight:600}
+#etat{flex-basis:100%;margin:0;font-size:12px;color:var(--doux)}#etat:empty{display:none}
+.saisie .joueurs span:not([data-fixe]){cursor:pointer}
+.saisie .joueurs span:not([data-fixe]):hover{outline:2px solid var(--accent);outline-offset:1px}
+.joueurs span.attente{opacity:.5;cursor:progress}
 .filtres select{font:inherit;padding:3px 8px;border-radius:8px;border:1px solid var(--bord);background:var(--fond);color:inherit}
 section{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:var(--ombre)}
 section.tournoi{border-left:4px solid var(--accent)}
@@ -134,7 +138,93 @@ li a{color:var(--texte);font-weight:600;text-decoration:none}li a:hover{color:va
 .vide{text-align:center;color:var(--doux);padding:24px}
 """
 
-def page(joueurs, agendas, tournois, maintenant):
+SCRIPT = r"""
+const D = JSON.parse(document.getElementById('donnees').textContent);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const t = $('#t'), n = $('#n'), v = $('#vide'), etat = $('#etat'), q = $$('.qui input');
+let saisies = new Set();  // "prenom|AAAA-MM-JJ", lues dans la feuille Google
+
+function bilan(libres, taille, minF, minG) {
+  const filles = libres.filter(i => D.joueurs[i].genre == 'F').length;
+  const mf = Math.max(minF - filles, 0), mg = Math.max(minG - (libres.length - filles), 0);
+  const manque = Math.max(taille - libres.length, mf + mg);
+  let texte = manque == 0 ? 'Équipe complète' : `Il manque ${manque} joueur(s)`;
+  const det = [[mf, 'fille(s)'], [mg, 'garçon(s)']].filter(x => x[0]).map(x => x.join(' '));
+  if (det.length) texte += ' dont ' + det.join(' et ');
+  return texte;
+}
+
+function majAgenda() {
+  $$('section').forEach(s => {
+    const d = s.dataset.d;
+    s.querySelectorAll('.joueurs span[data-i]').forEach(c => {
+      if (c.dataset.fixe) return;
+      const pris = saisies.has(D.joueurs[c.dataset.i].prenom + '|' + d);
+      c.className = pris ? 'no' : 'ok';
+      c.lastChild.textContent = pris ? ' indisponible' : ' libre';
+    });
+    s.dataset.l = [...s.querySelectorAll('.joueurs span.ok')].map(c => c.dataset.i).join(' ');
+    let meilleur = 0;
+    s.querySelectorAll('li').forEach(li => {
+      const jours = li.dataset.jours.split(' ');
+      const libres = li.dataset.libres.split(' ').filter(x => x !== '').map(Number)
+        .filter(i => !jours.some(j => saisies.has(D.joueurs[i].prenom + '|' + j)));
+      meilleur = Math.max(meilleur, libres.length);
+      const texte = bilan(libres, +li.dataset.taille, +li.dataset.minf, +li.dataset.ming);
+      const b = li.querySelector('.bilan strong');
+      b.textContent = texte;
+      b.classList.toggle('plein', texte.startsWith('Équipe'));
+      li.querySelector('.bilan span').textContent = libres.map(i => D.joueurs[i].prenom).join(', ') || 'personne';
+    });
+    s.dataset.n = meilleur;
+  });
+  filtrer();
+}
+
+function filtrer() {
+  const c = q.filter(x => x.checked).map(x => x.value);
+  let k = 0;
+  $$('section').forEach(s => {
+    const l = s.dataset.l.split(' ');
+    s.hidden = (t.checked && s.dataset.t != '1') || (+n.value > 0 && +s.dataset.n < +n.value)
+      || c.some(x => !l.includes(x));
+    k += !s.hidden;
+  });
+  v.hidden = k > 0;
+}
+
+async function appeler(params) {
+  const r = await fetch(D.url + '?' + new URLSearchParams(params));
+  const liste = await r.json();
+  if (!Array.isArray(liste)) throw new Error(liste.erreur || 'réponse inattendue');
+  saisies = new Set(liste.map(x => x.prenom + '|' + x.date));
+  majAgenda();
+}
+
+t.onchange = n.onchange = filtrer;
+q.forEach(x => x.onchange = filtrer);
+filtrer();
+
+if (D.url) {
+  document.body.classList.add('saisie');
+  etat.textContent = 'Chargement des indisponibilités…';
+  appeler({}).then(() => etat.textContent = 'Cliquez sur votre prénom pour vous déclarer indisponible (ou de nouveau libre).')
+    .catch(() => etat.textContent = 'Impossible de lire les indisponibilités saisies.');
+  document.addEventListener('click', async ev => {
+    const c = ev.target.closest('.joueurs span[data-i]');
+    if (!c || c.dataset.fixe || c.classList.contains('attente')) return;
+    const p = D.joueurs[c.dataset.i].prenom, s = c.closest('section');
+    const vers = c.classList.contains('ok') ? 'indisponible' : 'libre';
+    if (!confirm(`${p} : passer en « ${vers} » le ${s.querySelector('h2').firstChild.textContent} ?`)) return;
+    c.classList.add('attente');
+    try { await appeler({action: 'basculer', prenom: p, date: s.dataset.d}); }
+    catch (e) { alert("L'enregistrement a échoué, réessayez plus tard."); }
+    c.classList.remove('attente');
+  });
+}
+"""
+
+def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
     e = html.escape
     aujourdhui = maintenant.date()
     parjour = {}
@@ -145,9 +235,12 @@ def page(joueurs, agendas, tournois, maintenant):
               if (aujourdhui + dt.timedelta(i)).weekday() >= 5}
     blocs = []
     for d in sorted(x for x in jours if x >= aujourdhui):
-        puces = "".join(
-            f'<span class="{"no" if d in agendas[j["prenom"]] else "ok"}">'
-            f'<b>{e(j["prenom"])}</b> {e(agendas[j["prenom"]].get(d, "libre"))}</span>' for j in joueurs)
+        puces = ""
+        for i, j in enumerate(joueurs):
+            pris = d in agendas[j["prenom"]]
+            # Les matchs et les indisponibilités de config.json ne se modifient pas depuis la page.
+            puces += (f'<span class="{"no" if pris else "ok"}" data-i="{i}"{" data-fixe=1" if pris else ""}>'
+                      f'<b>{e(j["prenom"])}</b> {e(agendas[j["prenom"]].get(d, "libre"))}</span>')
         cartes, meilleur = "", 0
         liste = sorted(parjour.get(d, []), key=lambda t: t.get("startTime") or "")
         for t in liste:
@@ -162,14 +255,22 @@ def page(joueurs, agendas, tournois, maintenant):
                 f'🏐 {n}x{n} <span class="mix">{e(mixite(t))}</span>',
                 f"📍 {e(lieu)}" if lieu else "") if x)
             classe = ' class="plein"' if texte.startswith("Équipe") else ""
-            cartes += (f'<li><a href="{e(lien(t))}" rel="noopener noreferrer">{e(t["name"])}</a>'
+            donnees = (f'data-jours="{" ".join(x.isoformat() for x in jours_du_tournoi(t))}" '
+                       f'data-libres="{" ".join(str(joueurs.index(j)) for j in libres)}" '
+                       f'data-taille="{t.get("nbOfMember") or 0}" data-minf="{t.get("minFemaleInTeam") or 0}" '
+                       f'data-ming="{t.get("minMaleInTeam") or 0}"')
+            cartes += (f'<li {donnees}><a href="{e(lien(t))}" rel="noopener noreferrer">{e(t["name"])}</a>'
                        f'<div class="meta">{meta}</div>'
-                       f'<div class="bilan"><strong{classe}>{e(texte)}</strong> · Libres : {e(noms)}</div></li>')
+                       f'<div class="bilan"><strong{classe}>{e(texte)}</strong> · Libres : <span>{e(noms)}</span></div></li>')
         etiquette = f'<em>{len(liste)} tournoi{"s" if len(liste) > 1 else ""}</em>' if liste else ""
-        blocs.append(f'<section class="{"tournoi" if cartes else ""}" data-t="{int(bool(cartes))}" data-n="{meilleur}" '
+        blocs.append(f'<section class="{"tournoi" if cartes else ""}" data-d="{d.isoformat()}" '
+                     f'data-t="{int(bool(cartes))}" data-n="{meilleur}" '
                      f'data-l="{" ".join(str(i) for i, j in enumerate(joueurs) if d not in agendas[j["prenom"]])}">'
                      f'<h2>{nom_jour(d)}{etiquette}</h2><div class="joueurs">{puces}</div>'
                      f'{"<ul>" + cartes + "</ul>" if cartes else ""}</section>')
+    donnees = json.dumps({"url": url_saisie,
+                          "joueurs": [{"prenom": j["prenom"], "genre": j["genre"]} for j in joueurs]},
+                         ensure_ascii=False).replace("<", "\\u003c")
     return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
@@ -178,15 +279,12 @@ def page(joueurs, agendas, tournois, maintenant):
 <label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
 <label>Joueurs libres minimum <select id="n"><option>0</option>{"".join(f"<option>{i}</option>" for i in range(1, len(joueurs) + 1))}</select></label>
 <div class="qui">Disponibles :{"".join(f'<label><input type="checkbox" value="{i}"> {e(j["prenom"])}</label>' for i, j in enumerate(joueurs))}</div>
+<p id="etat"></p>
 </div>
 {"".join(blocs)}
 <p class="vide" id="vide" hidden>Aucun jour ne correspond aux filtres.</p></main>
-<script>const t=document.getElementById('t'),n=document.getElementById('n'),v=document.getElementById('vide'),
-q=[...document.querySelectorAll('.qui input')];
-function f(){{const c=q.filter(x=>x.checked).map(x=>x.value);let k=0;
-document.querySelectorAll('section').forEach(s=>{{const l=s.dataset.l.split(' ');
-s.hidden=(t.checked&&s.dataset.t!='1')||(+n.value>0&&+s.dataset.n<+n.value)||c.some(x=>!l.includes(x));k+=!s.hidden}});v.hidden=k>0}}
-t.onchange=n.onchange=f;q.forEach(x=>x.onchange=f);f()</script></body></html>"""
+<script type="application/json" id="donnees">{donnees}</script>
+<script>{SCRIPT}</script></body></html>"""
 
 def main():
     cfg = json.loads(pathlib.Path("config.json").read_text(encoding="utf-8"))
@@ -201,7 +299,7 @@ def main():
     # En cas d'erreur ci-dessus, le script s'arrête et l'ancienne page reste en ligne.
     pathlib.Path("site").mkdir(exist_ok=True)
     pathlib.Path("site/index.html").write_text(
-        page(cfg["joueurs"], agendas, tournois, maintenant), encoding="utf-8")
+        page(cfg["joueurs"], agendas, tournois, maintenant, cfg.get("url_indisponibilites", "")), encoding="utf-8")
     print(f"OK : {len(tournois)} tournois, {len(agendas)} joueurs")
 
 if __name__ == "__main__":
