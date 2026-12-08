@@ -151,14 +151,21 @@ header{background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#0ea5e9);color:#fff
 header div,main{max-width:720px;margin:auto}
 h1{margin:0;font-size:26px;letter-spacing:-.02em}header p{margin:4px 0 0;opacity:.85;font-size:14px}
 main{padding:0 12px 40px;margin-top:-36px}
-.filtres{position:sticky;top:8px;z-index:1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
+.filtres{position:relative;z-index:1;
 background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:10px 14px;box-shadow:var(--ombre);font-size:14px}
+.filtres summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:baseline;gap:8px}
+.filtres summary b{white-space:nowrap}
+.astuce{flex-basis:100%;margin:0;font-size:12px;color:var(--doux)}
+.filtres summary::-webkit-details-marker{display:none}
+.filtres summary::before{content:"▸";transition:transform .15s}.filtres details[open] summary::before{transform:rotate(90deg)}
+.filtres summary span{font-weight:400;font-size:12px;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.options{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px}
 .filtres label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .filtres input{accent-color:var(--accent);width:16px;height:16px}
 .qui{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%}
 .qui label{border:1px solid var(--bord);border-radius:99px;padding:2px 10px 2px 6px;font-size:13px}
 .qui label:has(input:checked){background:var(--ok-fond);color:var(--ok-texte);border-color:transparent;font-weight:600}
-#etat{flex-basis:100%;margin:0;font-size:12px;color:var(--doux)}#etat:empty{display:none}
+#etat{margin:6px 0 0;font-size:12px;color:var(--doux)}#etat:empty{display:none}
 .saisie .joueurs span:not([data-fixe]){cursor:pointer}
 .saisie .joueurs span:not([data-fixe]):hover{outline:2px solid var(--accent);outline-offset:1px}
 .joueurs span.attente{opacity:.5;cursor:progress}
@@ -263,6 +270,15 @@ function filtrer() {
     k += !s.hidden;
   });
   v.hidden = k > 0;
+  const choix = q.filter(x => x.checked).map(x => D.joueurs[x.value].prenom);
+  $('#resume').textContent = [
+    z.value == 'idf' ? 'Île-de-France' : 'toute la France',
+    t.checked && 'jours avec tournoi',
+    mc.checked && 'sans les complets',
+    +n.value > 0 && `${n.value} libre(s) min.`,
+    choix.length && 'dispo : ' + choix.join(', '),
+    adr.value.trim() && (modeT.value == 'transit' ? '🚆' : '🚗') + ' trajets',
+  ].filter(Boolean).join(' · ');
   trier();
   calculerTrajets();
 }
@@ -349,7 +365,7 @@ async function calculerTrajets() {
 function nouveauDepart() {
   localStorage.setItem('agenda-adresse', adr.value.trim());
   localStorage.setItem('agenda-mode', modeT.value);
-  calculerTrajets();
+  filtrer();  // met à jour le résumé et lance les calculs
 }
 
 async function appeler(params) {
@@ -370,6 +386,7 @@ for (const [cle, val] of Object.entries(trajets)) if (Date.now() - val.le > 864e
 adr.value = localStorage.getItem('agenda-adresse') || '';
 modeT.value = localStorage.getItem('agenda-mode') || 'driving';
 tri.onchange = trier;
+
 modeT.onchange = nouveauDepart;
 $('#calc').onclick = nouveauDepart;
 adr.onkeydown = ev => { if (ev.key == 'Enter') nouveauDepart(); };
@@ -382,7 +399,7 @@ if (D.url) {
   $$('button.complet').forEach(b => b.hidden = false);
   $('#mc').hidden = false;
   $('.depart').hidden = false;
-  appeler({}).then(() => etat.textContent = 'Cliquez sur votre prénom pour vous déclarer indisponible (ou de nouveau libre).')
+  appeler({}).then(() => { etat.textContent = ''; $('.astuce').hidden = false; })
     .catch(() => etat.textContent = 'Impossible de lire les indisponibilités saisies.');
   document.addEventListener('click', async ev => {
     const b = ev.target.closest('button.complet');
@@ -470,7 +487,9 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
 <header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
-<main><div class="filtres">
+<main><div class="filtres"><details id="opts">
+<summary><b>⚙️ Filtres</b> <span id="resume"></span></summary>
+<div class="options">
 <label>Tournois <select id="z"><option value="idf">en Île-de-France</option><option value="tout">dans toute la France</option></select></label>
 <label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
 <label id="mc" hidden><input type="checkbox" id="c"> Masquer les tournois complets</label>
@@ -482,6 +501,8 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 <button id="calc">Temps de trajet</button>
 <label><input type="checkbox" id="tri"> Trier par temps de trajet</label>
 </div>
+<p class="astuce" hidden>Astuce : cliquez sur un prénom pour vous déclarer indisponible ce jour-là (ou de nouveau libre).</p>
+</div></details>
 <p id="etat"></p>
 </div>
 {"".join(blocs)}
