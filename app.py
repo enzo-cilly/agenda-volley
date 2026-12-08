@@ -111,6 +111,9 @@ main{padding:0 12px 40px;margin-top:-36px}
 background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:10px 14px;box-shadow:var(--ombre);font-size:14px}
 .filtres label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .filtres input{accent-color:var(--accent);width:16px;height:16px}
+.qui{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%}
+.qui label{border:1px solid var(--bord);border-radius:99px;padding:2px 10px 2px 6px;font-size:13px}
+.qui label:has(input:checked){background:var(--ok-fond);color:var(--ok-texte);border-color:transparent;font-weight:600}
 .filtres select{font:inherit;padding:3px 8px;border-radius:8px;border:1px solid var(--bord);background:var(--fond);color:inherit}
 section{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:var(--ombre)}
 section.tournoi{border-left:4px solid var(--accent)}
@@ -163,7 +166,8 @@ def page(joueurs, agendas, tournois, maintenant):
                        f'<div class="meta">{meta}</div>'
                        f'<div class="bilan"><strong{classe}>{e(texte)}</strong> · Libres : {e(noms)}</div></li>')
         etiquette = f'<em>{len(liste)} tournoi{"s" if len(liste) > 1 else ""}</em>' if liste else ""
-        blocs.append(f'<section class="{"tournoi" if cartes else ""}" data-t="{int(bool(cartes))}" data-n="{meilleur}">'
+        blocs.append(f'<section class="{"tournoi" if cartes else ""}" data-t="{int(bool(cartes))}" data-n="{meilleur}" '
+                     f'data-l="{" ".join(str(i) for i, j in enumerate(joueurs) if d not in agendas[j["prenom"]])}">'
                      f'<h2>{nom_jour(d)}{etiquette}</h2><div class="joueurs">{puces}</div>'
                      f'{"<ul>" + cartes + "</ul>" if cartes else ""}</section>')
     return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
@@ -171,14 +175,18 @@ def page(joueurs, agendas, tournois, maintenant):
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
 <header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
 <main><div class="filtres">
-<label><input type="checkbox" id="t" checked> Jours avec tournoi</label>
+<label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
 <label>Joueurs libres minimum <select id="n"><option>0</option>{"".join(f"<option>{i}</option>" for i in range(1, len(joueurs) + 1))}</select></label>
+<div class="qui">Disponibles :{"".join(f'<label><input type="checkbox" value="{i}"> {e(j["prenom"])}</label>' for i, j in enumerate(joueurs))}</div>
 </div>
 {"".join(blocs)}
 <p class="vide" id="vide" hidden>Aucun jour ne correspond aux filtres.</p></main>
-<script>const t=document.getElementById('t'),n=document.getElementById('n'),v=document.getElementById('vide');
-function f(){{let k=0;document.querySelectorAll('section').forEach(s=>{{s.hidden=(t.checked&&s.dataset.t!='1')||(+n.value>0&&+s.dataset.n<+n.value);k+=!s.hidden}});v.hidden=k>0}}
-t.onchange=n.onchange=f;f()</script></body></html>"""
+<script>const t=document.getElementById('t'),n=document.getElementById('n'),v=document.getElementById('vide'),
+q=[...document.querySelectorAll('.qui input')];
+function f(){{const c=q.filter(x=>x.checked).map(x=>x.value);let k=0;
+document.querySelectorAll('section').forEach(s=>{{const l=s.dataset.l.split(' ');
+s.hidden=(t.checked&&s.dataset.t!='1')||(+n.value>0&&+s.dataset.n<+n.value)||c.some(x=>!l.includes(x));k+=!s.hidden}});v.hidden=k>0}}
+t.onchange=n.onchange=f;q.forEach(x=>x.onchange=f);f()</script></body></html>"""
 
 def main():
     cfg = json.loads(pathlib.Path("config.json").read_text(encoding="utf-8"))
