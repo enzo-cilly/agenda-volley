@@ -138,10 +138,12 @@ def mixite(t):
 
 STYLE = """
 :root{color-scheme:light dark;--fond:#eef2f8;--carte:#fff;--texte:#1b2333;--doux:#5d6779;--bord:#dfe5ef;
---accent:#2563eb;--ok-fond:#dcf5e6;--ok-texte:#146c3a;--no-fond:#8f1d1d;--no-texte:#fff;
+--accent:#2563eb;--ok-fond:#e3f6ea;--ok-texte:#17683a;--no-fond:#a82828;--no-texte:#fff;
+--okg-fond:#c4ead3;--okg-texte:#0e5530;--nog-fond:#7d1818;
 --plein:#146c3a;--manque:#b45309;--ombre:0 1px 2px #0f172a0d,0 4px 14px #0f172a0f}
 @media (prefers-color-scheme:dark){:root{--fond:#0d1320;--carte:#161e2e;--texte:#e6ebf4;--doux:#94a0b4;
---bord:#263147;--accent:#60a5fa;--ok-fond:#123524;--ok-texte:#7ee2a8;--no-fond:#7f1d1d;--no-texte:#fde8e8;
+--bord:#263147;--accent:#60a5fa;--ok-fond:#1f4d35;--ok-texte:#8eeab5;--no-fond:#8c2222;--no-texte:#fde8e8;
+--okg-fond:#0e2a1c;--okg-texte:#6fd49b;--nog-fond:#661414;
 --plein:#4ade80;--manque:#fbbf24;--ombre:none}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -171,6 +173,8 @@ padding:1px 8px;border-radius:99px}
 .joueurs span::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .joueurs b{font-weight:600}
 .ok{background:var(--ok-fond);color:var(--ok-texte)}.no{background:var(--no-fond);color:var(--no-texte)}
+/* Garçons un peu plus foncés que les filles */
+.ok.g{background:var(--okg-fond);color:var(--okg-texte)}.no.g{background:var(--nog-fond)}
 ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 li{border:1px solid var(--bord);border-radius:10px;padding:10px 12px;background:color-mix(in srgb,var(--fond) 45%,var(--carte))}
 li a{color:var(--texte);font-weight:600;text-decoration:none}li a:hover{color:var(--accent);text-decoration:underline}
@@ -202,7 +206,8 @@ function majAgenda() {
     s.querySelectorAll('.joueurs span[data-i]').forEach(c => {
       if (c.dataset.fixe) return;
       const pris = saisies.has(D.joueurs[c.dataset.i].prenom + '|' + d);
-      c.className = pris ? 'no' : 'ok';
+      c.classList.toggle('no', pris);
+      c.classList.toggle('ok', !pris);
       c.lastChild.textContent = pris ? ' indisponible' : ' libre';
     });
     s.dataset.l = [...s.querySelectorAll('.joueurs span.ok')].map(c => c.dataset.i).join(' ');
@@ -282,7 +287,7 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
         for i, j in enumerate(joueurs):
             pris = d in agendas[j["prenom"]]
             # Les matchs et les indisponibilités de config.json ne se modifient pas depuis la page.
-            puces += (f'<span class="{"no" if pris else "ok"}" data-i="{i}"{" data-fixe=1" if pris else ""}>'
+            puces += (f'<span class="{"no" if pris else "ok"}{" g" if j["genre"] == "G" else ""}" data-i="{i}"{" data-fixe=1" if pris else ""}>'
                       f'<b>{e(j["prenom"])}</b> {e(agendas[j["prenom"]].get(d, "libre"))}</span>')
         cartes, meilleur = "", 0
         liste = sorted(parjour.get(d, []), key=lambda t: t.get("startTime") or "")
