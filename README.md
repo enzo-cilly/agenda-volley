@@ -37,6 +37,16 @@ Mise en place (une seule fois) :
    `config.json`, champ `url_indisponibilites`.
 
 Les saisies sont dans l'onglet « Indisponibilites » de la feuille : on peut les corriger à la main.
+
+Tournois complets : quand la page d'inscription d'un tournoi indique qu'il n'y a plus de place,
+cliquer sur « Signaler complet » à côté du tournoi. Il apparaît alors barré avec l'étiquette
+« Complet » pour tout le monde, et la case « Masquer les tournois complets » permet de ne plus le voir.
+Un nouveau clic (« Plus complet ? ») annule le signalement. Les signalements sont dans l'onglet
+« Complets » de la feuille.
+
+Mettre à jour le script (quand `indisponibilites.gs` change) : dans Apps Script, remplacer le code
+par le nouveau contenu et enregistrer, puis "Déployer > Gérer les déploiements", icône crayon,
+"Version : Nouvelle version", "Déployer". L'URL `/exec` reste la même.
 Sans URL dans `config.json`, la page fonctionne comme avant, sans saisie.
 
 ## À savoir
