@@ -183,6 +183,11 @@ li a{color:var(--texte);font-weight:600;text-decoration:none}li a:hover{color:va
 li.est-complet{opacity:.55}li.est-complet a{text-decoration:line-through}
 .badge{display:none;margin-left:8px;font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#6b7280;
 padding:1px 8px;border-radius:99px;vertical-align:middle}li.est-complet .badge{display:inline-block}
+.depart{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.depart input[type=text]{flex:1 1 220px;width:auto;height:auto;font:inherit;padding:4px 10px;border-radius:8px;
+border:1px solid var(--bord);background:var(--fond);color:inherit}
+.depart button{font:inherit;padding:4px 12px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.trajet{font-weight:600;color:var(--texte)}.trajet a{font-weight:400;margin-left:6px;color:var(--accent)}
 button.complet{float:right;margin:0 0 4px 8px;font:inherit;font-size:12px;padding:2px 10px;border-radius:99px;cursor:pointer;
 border:1px solid var(--bord);background:var(--carte);color:var(--doux)}button.complet:hover{border-color:var(--accent);color:var(--accent)}
 li.est-complet button.complet{opacity:1}
@@ -193,7 +198,7 @@ li.est-complet button.complet{opacity:1}
 SCRIPT = r"""
 const D = JSON.parse(document.getElementById('donnees').textContent);
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const t = $('#t'), n = $('#n'), v = $('#vide'), etat = $('#etat'), q = $$('.qui input'), mc = $('#c');
+const t = $('#t'), n = $('#n'), v = $('#vide'), etat = $('#etat'), q = $$('.qui input'), mc = $('#c'), z = $('#z');
 let saisies = new Set();  // "prenom|AAAA-MM-JJ", lues dans la feuille Google
 let complets = new Set(); // identifiants des tournois signalés complets
 
@@ -244,14 +249,107 @@ function filtrer() {
     // Tournois encore affichés ce jour-là (les complets peuvent être masqués)
     let tournois = 0, meilleur = 0;
     s.querySelectorAll('li').forEach(li => {
-      li.hidden = mc.checked && li.classList.contains('est-complet');
+      li.hidden = (mc.checked && li.classList.contains('est-complet'))
+        || (z.value == 'idf' && li.dataset.idf != '1');
       if (!li.hidden) { tournois++; meilleur = Math.max(meilleur, +li.dataset.nl); }
     });
+    const em = s.querySelector('h2 em');
+    if (em) {
+      em.textContent = `${tournois} tournoi${tournois > 1 ? 's' : ''}`;
+      em.hidden = !tournois;
+    }
     s.hidden = (t.checked && !tournois) || (+n.value > 0 && meilleur < +n.value)
       || c.some(x => !l.includes(x));
     k += !s.hidden;
   });
   v.hidden = k > 0;
+  trier();
+  calculerTrajets();
+}
+
+// ----- Temps de trajet (Google Maps, via le script Google)
+const adr = $('#adr'), modeT = $('#mode'), tri = $('#tri');
+const trajets = JSON.parse(localStorage.getItem('agenda-trajets') || '{}');  // cache local, 1 jour
+const enCours = new Set();
+let scriptAncien = false;
+
+function cleTrajet(li) {
+  return [adr.value.trim(), li.dataset.adresse, modeT.value, li.dataset.debut].join('|');
+}
+
+function duree(sec) {
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+
+function afficherTrajet(li) {
+  const el = li.querySelector('.trajet');
+  const depart = adr.value.trim();
+  if (!depart || !li.dataset.adresse) { el.hidden = true; return; }
+  const res = trajets[cleTrajet(li)];
+  const icone = modeT.value == 'transit' ? '🚆' : '🚗';
+  const lien = 'https://www.google.com/maps/dir/?' + new URLSearchParams(
+    {api: 1, origin: depart, destination: li.dataset.adresse, travelmode: modeT.value});
+  el.innerHTML = '';
+  el.append(icone + ' ' + (res ? (res.secondes != null ? duree(res.secondes) : 'trajet introuvable') : '…'));
+  const a = document.createElement('a');
+  a.href = lien; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Itinéraire';
+  el.append(a);
+  el.hidden = false;
+  li.dataset.sec = res && res.secondes != null ? res.secondes : '';
+}
+
+function trier() {
+  $$('section ul').forEach(ul => {
+    const lis = [...ul.children];
+    lis.sort((a, b) => {
+      if (tri.checked) {
+        const x = a.dataset.sec === '' || a.dataset.sec == null ? Infinity : +a.dataset.sec;
+        const y = b.dataset.sec === '' || b.dataset.sec == null ? Infinity : +b.dataset.sec;
+        if (x != y) return x - y;
+      }
+      return a.dataset.ordre - b.dataset.ordre;
+    });
+    lis.forEach(li => ul.append(li));
+  });
+}
+
+async function calculerTrajets() {
+  if (!D.url || !adr.value.trim()) { $$('li').forEach(afficherTrajet); return; }
+  // Seulement les tournois affichés, pour économiser le quota Google Maps
+  const a_faire = $$('li').filter(li => {
+    afficherTrajet(li);
+    return li.dataset.adresse && !li.hidden && !li.closest('section').hidden
+      && !trajets[cleTrajet(li)] && !enCours.has(cleTrajet(li));
+  });
+  const file = [...a_faire];
+  async function travailleur() {
+    while (file.length) {
+      const li = file.shift(), cle = cleTrajet(li);
+      enCours.add(cle);
+      try {
+        const r = await fetch(D.url + '?' + new URLSearchParams({action: 'trajet', depart: adr.value.trim(),
+          arrivee: li.dataset.adresse, mode: modeT.value, arrivee_le: li.dataset.debut}));
+        const rep = await r.json();
+        if (Array.isArray(rep) || rep.indisponibilites) { scriptAncien = true; file.length = 0; }
+        else if (rep.secondes != null || rep.erreur == 'trajet introuvable') {
+          trajets[cle] = {secondes: rep.secondes ?? null, le: Date.now()};
+        }
+      } catch (e) { /* réseau : on réessaiera plus tard */ }
+      enCours.delete(cle);
+      $$('li').filter(x => cleTrajet(x) == cle).forEach(afficherTrajet);
+    }
+  }
+  await Promise.all([1, 2, 3, 4].map(travailleur));
+  localStorage.setItem('agenda-trajets', JSON.stringify(trajets));
+  if (scriptAncien) etat.textContent = 'Le script Google doit être mis à jour pour calculer les temps de trajet (voir README.md).';
+  if (tri.checked) trier();
+}
+
+function nouveauDepart() {
+  localStorage.setItem('agenda-adresse', adr.value.trim());
+  localStorage.setItem('agenda-mode', modeT.value);
+  calculerTrajets();
 }
 
 async function appeler(params) {
@@ -266,7 +364,15 @@ async function appeler(params) {
   return ancien;
 }
 
-t.onchange = n.onchange = mc.onchange = filtrer;
+t.onchange = n.onchange = mc.onchange = z.onchange = filtrer;
+$$('section ul').forEach(ul => [...ul.children].forEach((li, i) => li.dataset.ordre = i));
+for (const [cle, val] of Object.entries(trajets)) if (Date.now() - val.le > 864e5) delete trajets[cle];
+adr.value = localStorage.getItem('agenda-adresse') || '';
+modeT.value = localStorage.getItem('agenda-mode') || 'driving';
+tri.onchange = trier;
+modeT.onchange = nouveauDepart;
+$('#calc').onclick = nouveauDepart;
+adr.onkeydown = ev => { if (ev.key == 'Enter') nouveauDepart(); };
 q.forEach(x => x.onchange = filtrer);
 filtrer();
 
@@ -275,6 +381,7 @@ if (D.url) {
   etat.textContent = 'Chargement des indisponibilités…';
   $$('button.complet').forEach(b => b.hidden = false);
   $('#mc').hidden = false;
+  $('.depart').hidden = false;
   appeler({}).then(() => etat.textContent = 'Cliquez sur votre prénom pour vous déclarer indisponible (ou de nouveau libre).')
     .catch(() => etat.textContent = 'Impossible de lire les indisponibilités saisies.');
   document.addEventListener('click', async ev => {
@@ -335,13 +442,17 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
             meta = "".join(f"<span>{x}</span>" for x in (
                 f"🕘 {e(heure)}" if heure else "",
                 f'🏐 {n}x{n} <span class="mix">{e(mixite(t))}</span>',
-                f"📍 {e(lieu)}" if lieu else "") if x)
+                f"📍 {e(lieu)}" if lieu else "") if x) + '<span class="trajet" hidden></span>'
             classe = ' class="plein"' if texte.startswith("Équipe") else ""
+            debut = dt.datetime.combine(d, dt.time.fromisoformat(t.get("startTime") or "09:00:00"),
+                                        ZoneInfo("Europe/Paris"))
             donnees = (f'data-jours="{" ".join(x.isoformat() for x in jours_du_tournoi(t))}" '
+                       f'data-adresse="{e(lieu)}" data-debut="{debut.isoformat()}" '
                        f'data-libres="{" ".join(str(joueurs.index(j)) for j in libres)}" '
                        f'data-taille="{t.get("nbOfMember") or 0}" data-minf="{t.get("minFemaleInTeam") or 0}" '
                        f'data-ming="{t.get("minMaleInTeam") or 0}" data-nl="{len(libres)}" '
-                       f'data-id="{e(str(t.get("id") or ""))}" data-nom="{e(t["name"][:100])}"')
+                       f'data-id="{e(str(t.get("id") or ""))}" data-nom="{e(t["name"][:100])}" '
+                       f'data-idf="{int((t.get("mainLocale") or {}).get("region") == "ILE_DE_FRANCE")}"')
             cartes += (f'<li {donnees}><button class="complet" hidden>Signaler complet</button>'
                        f'<a href="{e(lien(t))}" rel="noopener noreferrer">{e(t["name"])}</a><em class="badge">Complet</em>'
                        f'<div class="meta">{meta}</div>'
@@ -360,10 +471,17 @@ def page(joueurs, agendas, tournois, maintenant, url_saisie=""):
 <title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
 <header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
 <main><div class="filtres">
+<label>Tournois <select id="z"><option value="idf">en Île-de-France</option><option value="tout">dans toute la France</option></select></label>
 <label><input type="checkbox" id="t" checked> Seulement les jours avec tournoi</label>
 <label id="mc" hidden><input type="checkbox" id="c"> Masquer les tournois complets</label>
 <label>Joueurs libres minimum <select id="n"><option>0</option>{"".join(f"<option>{i}</option>" for i in range(1, len(joueurs) + 1))}</select></label>
 <div class="qui">Disponibles :{"".join(f'<label><input type="checkbox" value="{i}"> {e(j["prenom"])}</label>' for i, j in enumerate(joueurs))}</div>
+<div class="depart" hidden>
+<input id="adr" type="text" placeholder="Mon adresse de départ (gardée sur cet appareil)" autocomplete="street-address">
+<select id="mode"><option value="driving">🚗 Voiture</option><option value="transit">🚆 Transports</option></select>
+<button id="calc">Temps de trajet</button>
+<label><input type="checkbox" id="tri"> Trier par temps de trajet</label>
+</div>
 <p id="etat"></p>
 </div>
 {"".join(blocs)}
