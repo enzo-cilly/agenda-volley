@@ -90,6 +90,47 @@ def lien(t):
 def nom_jour(d):
     return f"{JOURS[d.weekday()].capitalize()} {d.day} {MOIS[d.month - 1]} {d.year}"
 
+def mixite(t):
+    """« mixte » si au moins une fille est exigée par équipe, sinon « libre »."""
+    return "mixte" if (t.get("minFemaleInTeam") or 0) >= 1 else "libre"
+
+STYLE = """
+:root{color-scheme:light dark;--fond:#eef2f8;--carte:#fff;--texte:#1b2333;--doux:#5d6779;--bord:#dfe5ef;
+--accent:#2563eb;--ok-fond:#dcf5e6;--ok-texte:#146c3a;--no-fond:#8f1d1d;--no-texte:#fff;
+--plein:#146c3a;--manque:#b45309;--ombre:0 1px 2px #0f172a0d,0 4px 14px #0f172a0f}
+@media (prefers-color-scheme:dark){:root{--fond:#0d1320;--carte:#161e2e;--texte:#e6ebf4;--doux:#94a0b4;
+--bord:#263147;--accent:#60a5fa;--ok-fond:#123524;--ok-texte:#7ee2a8;--no-fond:#7f1d1d;--no-texte:#fde8e8;
+--plein:#4ade80;--manque:#fbbf24;--ombre:none}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#0ea5e9);color:#fff;padding:28px 16px 56px}
+header div,main{max-width:720px;margin:auto}
+h1{margin:0;font-size:26px;letter-spacing:-.02em}header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{padding:0 12px 40px;margin-top:-36px}
+.filtres{position:sticky;top:8px;z-index:1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
+background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:10px 14px;box-shadow:var(--ombre);font-size:14px}
+.filtres label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.filtres input{accent-color:var(--accent);width:16px;height:16px}
+.filtres select{font:inherit;padding:3px 8px;border-radius:8px;border:1px solid var(--bord);background:var(--fond);color:inherit}
+section{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:14px 16px;margin:12px 0;box-shadow:var(--ombre)}
+section.tournoi{border-left:4px solid var(--accent)}
+h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h2 em{font-style:normal;font-size:12px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);
+padding:1px 8px;border-radius:99px}
+.joueurs{display:flex;flex-wrap:wrap;gap:6px}
+.joueurs span{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 11px;font-size:13px}
+.joueurs span::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.joueurs b{font-weight:600}
+.ok{background:var(--ok-fond);color:var(--ok-texte)}.no{background:var(--no-fond);color:var(--no-texte)}
+ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+li{border:1px solid var(--bord);border-radius:10px;padding:10px 12px;background:color-mix(in srgb,var(--fond) 45%,var(--carte))}
+li a{color:var(--texte);font-weight:600;text-decoration:none}li a:hover{color:var(--accent);text-decoration:underline}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0;font-size:13px;color:var(--doux)}
+.mix{font-weight:600;color:var(--accent)}
+.bilan{font-size:13px;color:var(--doux)}.bilan strong{color:var(--manque)}.bilan strong.plein{color:var(--plein)}
+.vide{text-align:center;color:var(--doux);padding:24px}
+"""
+
 def page(joueurs, agendas, tournois, maintenant):
     e = html.escape
     aujourdhui = maintenant.date()
@@ -103,33 +144,40 @@ def page(joueurs, agendas, tournois, maintenant):
     for d in sorted(x for x in jours if x >= aujourdhui):
         puces = "".join(
             f'<span class="{"no" if d in agendas[j["prenom"]] else "ok"}">'
-            f'{e(j["prenom"])} : {e(agendas[j["prenom"]].get(d, "libre"))}</span>' for j in joueurs)
+            f'<b>{e(j["prenom"])}</b> {e(agendas[j["prenom"]].get(d, "libre"))}</span>' for j in joueurs)
         cartes, meilleur = "", 0
-        for t in sorted(parjour.get(d, []), key=lambda t: t.get("startTime") or ""):
+        liste = sorted(parjour.get(d, []), key=lambda t: t.get("startTime") or "")
+        for t in liste:
             libres, texte = bilan(t, joueurs, agendas)
             meilleur = max(meilleur, len(libres))
             lieu = (t.get("mainLocale") or {}).get("address") or ""
             noms = ", ".join(j["prenom"] for j in libres) or "personne"
+            n = t.get("nbOfMember") or "?"
+            heure = (t.get("startTime") or "")[:5]
+            meta = "".join(f"<span>{x}</span>" for x in (
+                f"🕘 {e(heure)}" if heure else "",
+                f'🏐 {n}x{n} <span class="mix">{e(mixite(t))}</span>',
+                f"📍 {e(lieu)}" if lieu else "") if x)
+            classe = ' class="plein"' if texte.startswith("Équipe") else ""
             cartes += (f'<li><a href="{e(lien(t))}" rel="noopener noreferrer">{e(t["name"])}</a>'
-                       f'<small>{e((t.get("startTime") or "")[:5])} · {t.get("nbOfMember") or "?"}x'
-                       f'{t.get("nbOfMember") or "?"} · {e(lieu)}</small>'
-                       f'<small>Libres : {e(noms)}. {e(texte)}.</small></li>')
-        blocs.append(f'<section data-t="{int(bool(cartes))}" data-n="{meilleur}"><h2>{nom_jour(d)}</h2>'
-                     f'<div>{puces}</div>{"<ul>" + cartes + "</ul>" if cartes else ""}</section>')
+                       f'<div class="meta">{meta}</div>'
+                       f'<div class="bilan"><strong{classe}>{e(texte)}</strong> · Libres : {e(noms)}</div></li>')
+        etiquette = f'<em>{len(liste)} tournoi{"s" if len(liste) > 1 else ""}</em>' if liste else ""
+        blocs.append(f'<section class="{"tournoi" if cartes else ""}" data-t="{int(bool(cartes))}" data-n="{meilleur}">'
+                     f'<h2>{nom_jour(d)}{etiquette}</h2><div class="joueurs">{puces}</div>'
+                     f'{"<ul>" + cartes + "</ul>" if cartes else ""}</section>')
     return f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Agenda tournois volley</title><style>
-:root{{color-scheme:light dark}}body{{max-width:680px;margin:auto;padding:16px;font:15px/1.5 system-ui,sans-serif}}
-section{{border:1px solid #8886;border-radius:10px;padding:12px;margin:8px 0}}h2{{font-size:16px;margin:0 0 6px}}
-span{{display:inline-block;border-radius:6px;padding:2px 8px;margin:0 6px 4px 0;font-size:13px}}
-.ok{{background:#2a9d5c33}}.no{{background:#d9532b33}}ul{{padding-left:18px}}small{{display:block;opacity:.75}}
-</style></head><body><h1>Agenda tournois volley</h1>
-<p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}.</p>
+<title>Agenda tournois volley</title><style>{STYLE}</style></head><body>
+<header><div><h1>🏐 Agenda tournois volley</h1><p>Mis à jour le {maintenant:%d/%m/%Y à %H:%M}</p></div></header>
+<main><div class="filtres">
 <label><input type="checkbox" id="t" checked> Jours avec tournoi</label>
 <label>Joueurs libres minimum <select id="n"><option>0</option>{"".join(f"<option>{i}</option>" for i in range(1, len(joueurs) + 1))}</select></label>
+</div>
 {"".join(blocs)}
-<script>const t=document.getElementById('t'),n=document.getElementById('n');
-function f(){{document.querySelectorAll('section').forEach(s=>s.hidden=(t.checked&&s.dataset.t!='1')||(+n.value>0&&+s.dataset.n<+n.value))}}
+<p class="vide" id="vide" hidden>Aucun jour ne correspond aux filtres.</p></main>
+<script>const t=document.getElementById('t'),n=document.getElementById('n'),v=document.getElementById('vide');
+function f(){{let k=0;document.querySelectorAll('section').forEach(s=>{{s.hidden=(t.checked&&s.dataset.t!='1')||(+n.value>0&&+s.dataset.n<+n.value);k+=!s.hidden}});v.hidden=k>0}}
 t.onchange=n.onchange=f;f()</script></body></html>"""
 
 def main():
