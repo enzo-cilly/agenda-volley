@@ -17,5 +17,24 @@ puis publie une page web.
 - Chaque nouvelle saison : mettre à jour `saison`, `poule`, `entite`, `equipe`.
 - En cas d'échec, l'ancienne page reste en ligne (voir l'onglet "Actions" ; vérifier la date affichée).
 
+## Saisie des indisponibilités depuis la page (feuille Google)
+Sur la page, chacun peut cliquer sur son prénom un jour donné pour se déclarer indisponible
+(ou de nouveau libre). Les saisies sont enregistrées dans une feuille Google.
+Les matchs et les indisponibilités de `config.json` ne se modifient pas depuis la page.
+
+Mise en place (une seule fois) :
+1. Sur drive.google.com, créer une feuille Google (nom au choix, par exemple « Agenda volley »).
+2. Dans la feuille : "Extensions > Apps Script". Effacer le contenu, coller celui du fichier
+   `indisponibilites.gs`, puis enregistrer (icône disquette).
+3. "Déployer > Nouveau déploiement" ; type : **Application Web** ;
+   "Exécuter en tant que" : **Moi** ; "Qui a accès" : **Tout le monde**. Cliquer "Déployer"
+   et autoriser l'accès (Google affiche un avertissement : "Paramètres avancés > Accéder à…").
+4. Copier l'URL de l'application Web (elle se termine par `/exec`) et la coller dans
+   `config.json`, champ `url_indisponibilites`.
+
+Les saisies sont dans l'onglet « Indisponibilites » de la feuille : on peut les corriger à la main.
+Sans URL dans `config.json`, la page fonctionne comme avant, sans saisie.
+
 ## À savoir
 La page et le dépôt sont publics : prénoms, équipes et indisponibilités sont visibles.
+Toute personne qui a l'adresse de la page peut modifier les indisponibilités saisies, pour n'importe qui.
