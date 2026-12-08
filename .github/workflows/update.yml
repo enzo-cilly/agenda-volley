@@ -14,9 +14,6 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -27,8 +24,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      - id: deploy
-        uses: actions/deploy-pages@v5
       # Trace quotidienne : GitHub suspend les taches planifiees d'un depot public inactif
       - run: |
           date -u +%F > derniere_mise_a_jour.txt
@@ -36,3 +31,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add derniere_mise_a_jour.txt
           git diff --cached --quiet || (git commit -m "Mise a jour" && git push)
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
