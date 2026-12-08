@@ -44,6 +44,12 @@ cliquer sur « Signaler complet » à côté du tournoi. Il apparaît alors barr
 Un nouveau clic (« Plus complet ? ») annule le signalement. Les signalements sont dans l'onglet
 « Complets » de la feuille.
 
+Temps de trajet : en haut de la page, saisir son adresse de départ, choisir voiture ou transports,
+puis cliquer sur « Temps de trajet ». Chaque tournoi affiché indique alors la durée (calculée par Google Maps
+via le script de la feuille, gratuitement, dans la limite d'environ 1 000 calculs par jour) et un lien
+« Itinéraire ». L'adresse reste sur l'appareil de chacun : elle n'est pas enregistrée dans la feuille.
+La case « Trier par temps de trajet » classe les tournois de chaque jour du plus proche au plus loin.
+
 Mettre à jour le script (quand `indisponibilites.gs` change) : dans Apps Script, remplacer le code
 par le nouveau contenu et enregistrer, puis "Déployer > Gérer les déploiements", icône crayon,
 "Version : Nouvelle version", "Déployer". L'URL `/exec` reste la même.
