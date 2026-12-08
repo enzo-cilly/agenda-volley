@@ -1,6 +1,6 @@
 /**
  * Petit service qui enregistre les indisponibilités saisies sur la page de l'agenda.
- * À coller dans une feuille Google : Extensions > Apps Script (voir LISEZMOI.md).
+ * À coller dans une feuille Google : Extensions > Apps Script (voir README.md).
  *
  * GET ?                                        -> liste des indisponibilités
  * GET ?action=basculer&prenom=Nina&date=2027-01-16 -> ajoute la date, ou l'enlève si elle y est déjà

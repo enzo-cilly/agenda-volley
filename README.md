@@ -5,7 +5,7 @@ puis publie une page web.
 
 ## Installation (une seule fois)
 1. Créer un compte sur github.com, puis un dépôt **public** (par exemple `agenda-volley`).
-2. "Add file > Upload files" : envoyer `app.py`, `config.json` et `LISEZMOI.md`.
+2. "Add file > Upload files" : envoyer `app.py`, `config.json` et `README.md`.
 3. "Settings > Pages > Source" : choisir **GitHub Actions**.
 4. "Add file > Create new file" : nommer le fichier `.github/workflows/update.yml`
    et y coller le contenu du fichier du même nom. Valider.
